@@ -1,0 +1,26 @@
+name: Build AeroDes (Windows x64)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build Release x64
+        shell: pwsh
+        run: |
+          .\build.ps1 -Config Release
+
+      - name: Upload Binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: AeroDes-Windows-x64
+          path: |
+            build/Release/AeroDesHost.exe
+            build/Release/AeroDesClient.exe
