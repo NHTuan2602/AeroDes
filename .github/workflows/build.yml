@@ -1,4 +1,4 @@
-name: Build AeroDes (Windows x64)
+name: Build AeroDes (Windows x64 + Mobile Web)
 
 on:
   push:
@@ -12,11 +12,22 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+
       - name: Configure CMake
         run: cmake -B build -A x64
 
-      - name: Build Release x64
+      - name: Build C++ Host & Client (Release x64)
         run: cmake --build build --config Release --parallel
+
+      - name: Test & Build Go Mobile Gateway (AeroDesWeb.exe)
+        working-directory: web
+        run: |
+          go test -v ./...
+          go build -ldflags="-s -w" -o ../build/Release/AeroDesWeb.exe .
 
       - name: Upload Binaries
         uses: actions/upload-artifact@v4
@@ -25,3 +36,4 @@ jobs:
           path: |
             build/Release/AeroDesHost.exe
             build/Release/AeroDesClient.exe
+            build/Release/AeroDesWeb.exe

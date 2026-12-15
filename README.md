@@ -55,3 +55,23 @@ Chạy trực tiếp `AeroDesClient.exe` (hoặc truyền tham số dòng lệnh
   - `Ctrl + Alt + K`: Yêu cầu gửi lại khung hình gốc (Keyframe) nếu hình bị mờ
   - `Ctrl + Alt + V`: Đồng bộ clipboard từ máy Client sang máy Host
   - `Ctrl + Alt + Q`: Ngắt kết nối & thoát
+
+## 4. Điều khiển từ điện thoại Android & iOS (Web App / PWA)
+
+Để dùng trên **iPhone (Safari)** và **Android (Chrome)** qua 4G/5G hoặc khác Wi-Fi:
+
+1. Cài **Tailscale** (miễn phí trên Windows, App Store, CH Play) và đăng nhập cùng 1 tài khoản trên máy Host và điện thoại.
+2. Trên **máy bị điều khiển (Host)**, chạy song song `AeroDesHost.exe` và `AeroDesWeb.exe` (mở thêm Firewall cổng TCP `48180` và `48443`):
+   ```powershell
+   .\AeroDesHost.exe --password "MatKhauManhCuaBan" --port 48100
+   .\AeroDesWeb.exe --host 127.0.0.1:48100 --port 48180 --https-port 48443
+   ```
+3. Trên **iPhone (Safari)** hoặc **Android (Chrome)**, mở một trong các địa chỉ:
+   - **`http://<IP-Tailscale>:48180`** — chạy ngay không cần chứng chỉ (tự dùng giải mã phần cứng fMP4 `ManagedMediaSource` / `MSE`).
+   - **`https://<IP-Tailscale>:48443`** *(hoặc chạy `tailscale serve 48180` trên Host để có link `https://<ten-may>.ts.net` chuẩn SSL)* — mở khóa **WebCodecs H.264 60fps** độ trễ thấp nhất.
+4. Bấm **Chia sẻ → Thêm vào màn hình chính (Add to Home Screen)** để chạy toàn màn hình giống app native (không giới hạn thời gian, không cần Apple Developer \$99/năm).
+
+**Thao tác cảm ứng trên điện thoại:**
+- **Chế độ Trackpad (mặc định):** kéo 1 ngón = di chuột | chạm 1 ngón = click trái | chạm đúp + giữ = kéo thả | chạm 2 ngón = click phải | vuốt 2 ngón = cuộn trang.
+- **Chạm trực tiếp:** bấm nút `Trackpad` trên thanh công cụ để chuyển đổi (chạm = click đúng vị trí, nhấn giữ = chuột phải).
+- Bấm **thanh trạng thái trên cùng** để ẩn/hiện thanh công cụ: Bàn phím điện thoại (hỗ trợ gõ cả tiếng Việt), `Win`, `Esc`, `Ctrl+C/V`, `Alt+Tab`, mũi tên, Dán chữ, Toàn màn hình.

@@ -92,4 +92,17 @@ New-Item -ItemType Directory -Force -Path "$OutDir\host_obj", "$OutDir\client_ob
 Set-Content -Path $batchPath -Value $batch -Encoding Ascii
 
 & cmd.exe /c "`"$batchPath`""
-exit $LASTEXITCODE
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+if (Get-Command go -ErrorAction SilentlyContinue) {
+    Write-Host "[3/3] Building AeroDesWeb.exe (Mobile PWA Gateway - Android & iOS)..."
+    Push-Location (Join-Path $Root "web")
+    try {
+        & go build -ldflags="-s -w" -o (Join-Path $OutDir "AeroDesWeb.exe") .
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        Write-Host "  $(Join-Path $OutDir 'AeroDesWeb.exe')"
+    } finally {
+        Pop-Location
+    }
+}
+exit 0

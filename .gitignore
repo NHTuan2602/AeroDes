@@ -9,3 +9,6 @@ out/
 *.exp
 *.lib
 *.log
+connect_host.bat
+run_host.bat
+
