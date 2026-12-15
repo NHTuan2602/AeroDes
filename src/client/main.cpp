@@ -11,7 +11,7 @@
 #include <windowsx.h>
 #include <shellapi.h>
 #include <mfapi.h>
-#include <timeapi.h>
+#include <mmsystem.h>
 
 #include "client/decoder.hpp"
 #include "client/renderer.hpp"
@@ -147,13 +147,13 @@ LRESULT CALLBACK connectDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             HWND btnOk = CreateWindowExW(
                 0, L"BUTTON", L"Connect",
                 WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
-                190, 226, 95, 30, hwnd, reinterpret_cast<HMENU>(IDC_BTN_CONNECT), nullptr, nullptr);
+                190, 226, 95, 30, hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_CONNECT)), nullptr, nullptr);
             SendMessageW(btnOk, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
 
             HWND btnCancel = CreateWindowExW(
                 0, L"BUTTON", L"Cancel",
                 WS_CHILD | WS_VISIBLE | WS_TABSTOP,
-                295, 226, 95, 30, hwnd, reinterpret_cast<HMENU>(IDC_BTN_CANCEL), nullptr, nullptr);
+                295, 226, 95, 30, hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_CANCEL)), nullptr, nullptr);
             SendMessageW(btnCancel, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
 
             SetFocus(st->cfg->host == "127.0.0.1" ? st->editHost : st->editPass);

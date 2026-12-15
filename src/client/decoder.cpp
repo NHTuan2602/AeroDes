@@ -209,7 +209,6 @@ bool H264Decoder::decode(std::span<const uint8_t> h264Data, uint64_t timestampHn
     HRESULT hr = mft_->ProcessInput(0, inSample.Get(), 0);
     if (hr == MF_E_NOTACCEPTING) {
         // Drain one pending output then retry input
-        DecodedNv12Frame dummy;
         MFT_OUTPUT_DATA_BUFFER drain{};
         DWORD st = 0;
         mft_->ProcessOutput(0, 1, &drain, &st);

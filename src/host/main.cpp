@@ -9,7 +9,7 @@
 #include <ws2tcpip.h>
 #include <windows.h>
 #include <mfapi.h>
-#include <timeapi.h>
+#include <mmsystem.h>
 
 #include "common/crypto.hpp"
 #include "common/net.hpp"

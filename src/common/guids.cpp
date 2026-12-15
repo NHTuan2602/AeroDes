@@ -7,4 +7,5 @@
 #endif
 #include <windows.h>
 #include <initguid.h>
+#include <strmif.h>
 #include <codecapi.h>
