@@ -1,7 +1,7 @@
 // C:\Users\tuan\Desktop\AeroDes\src\common\net.cpp
 #include "common/net.hpp"
 
-#include <mstcpip.h>
+#include <mswsock.h>
 
 #include <algorithm>
 #include <chrono>

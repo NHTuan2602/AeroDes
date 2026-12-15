@@ -17,6 +17,15 @@ function Find-VsDevCmd {
             if (Test-Path $vcvars) { return $vcvars }
         }
     }
+    $candidates = @(
+        "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat",
+        "C:\Program Files\Microsoft Visual Studio\2022\Professional\VC\Auxiliary\Build\vcvars64.bat",
+        "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat",
+        "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
+    )
+    foreach ($c in $candidates) {
+        if (Test-Path $c) { return $c }
+    }
     return $null
 }
 
