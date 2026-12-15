@@ -35,6 +35,7 @@ $optFlags = if ($Config -eq "Release") { "/O2 /DNDEBUG /MT" } else { "/Od /Zi /D
 $commonFlags = "/nologo /std:c++20 /EHsc /W4 /utf-8 /MP $optFlags /DWIN32_LEAN_AND_MEAN /DNOMINMAX /DUNICODE /D_UNICODE /D_WIN32_WINNT=0x0A00 /I`"$Root\src`""
 
 $commonSrc = @(
+    "src\common\guids.cpp",
     "src\common\crypto.cpp",
     "src\common\net.cpp",
     "src\common\d3d_utils.cpp"
@@ -56,6 +57,9 @@ $clientSrc = $commonSrc + @(
 $hostLibs = "ws2_32.lib bcrypt.lib d3d11.lib dxgi.lib mfplat.lib mfuuid.lib mf.lib wmcodecdspuuid.lib winmm.lib user32.lib ole32.lib"
 $clientLibs = "$hostLibs gdi32.lib shell32.lib comctl32.lib dwmapi.lib"
 
+$hostObjDir = ($OutDir -replace '\\','/') + "/host_obj/"
+$clientObjDir = ($OutDir -replace '\\','/') + "/client_obj/"
+
 $batchPath = Join-Path $OutDir "do_build.cmd"
 $batch = @"
 @echo off
@@ -63,11 +67,11 @@ call "$vcvars" >nul
 if errorlevel 1 exit /b 1
 
 echo [1/2] Building AeroDesHost.exe ($Config)...
-cl $commonFlags $($hostSrc -join ' ') /Fo"$OutDir\host_obj\\" /Fe:"$OutDir\AeroDesHost.exe" /link $hostLibs /SUBSYSTEM:CONSOLE
+cl $commonFlags $($hostSrc -join ' ') /Fo"$hostObjDir" /Fe:"$OutDir\AeroDesHost.exe" /link $hostLibs /SUBSYSTEM:CONSOLE
 if errorlevel 1 exit /b 1
 
 echo [2/2] Building AeroDesClient.exe ($Config)...
-cl $commonFlags $($clientSrc -join ' ') /Fo"$OutDir\client_obj\\" /Fe:"$OutDir\AeroDesClient.exe" /link $clientLibs /SUBSYSTEM:WINDOWS
+cl $commonFlags $($clientSrc -join ' ') /Fo"$clientObjDir" /Fe:"$OutDir\AeroDesClient.exe" /link $clientLibs /SUBSYSTEM:WINDOWS
 if errorlevel 1 exit /b 1
 
 echo [OK] Build succeeded:

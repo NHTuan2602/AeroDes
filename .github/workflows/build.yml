@@ -12,10 +12,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Configure CMake
+        run: cmake -B build -G "Visual Studio 17 2022" -A x64
+
       - name: Build Release x64
-        shell: pwsh
-        run: |
-          .\build.ps1 -Config Release
+        run: cmake --build build --config Release --parallel
 
       - name: Upload Binaries
         uses: actions/upload-artifact@v4

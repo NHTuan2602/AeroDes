@@ -23,6 +23,8 @@
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+#include <cwchar>
+#include <iterator>
 #include <mutex>
 #include <string>
 #include <thread>

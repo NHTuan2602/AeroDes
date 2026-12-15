@@ -18,10 +18,12 @@ add_compile_definitions(
 )
 
 if(MSVC)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
     add_compile_options(/W4 /MP /EHsc /utf-8)
 endif()
 
 set(COMMON_SOURCES
+    src/common/guids.cpp
     src/common/crypto.cpp
     src/common/net.cpp
     src/common/d3d_utils.cpp

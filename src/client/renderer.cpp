@@ -1,8 +1,11 @@
 // C:\Users\tuan\Desktop\AeroDes\src\client\renderer.cpp
 #include "client/renderer.hpp"
 
+#include <d3d11_4.h>
+
 #include <algorithm>
 #include <cstring>
+#include <iterator>
 
 namespace aerodes {
 
@@ -84,7 +87,7 @@ bool D3D11Nv12Renderer::init(HWND hwnd, uint32_t winWidth, uint32_t winHeight) {
         return false;
     }
 
-    ComPtr<ID3D10Multithread> mt;
+    ComPtr<ID3D11Multithread> mt;
     if (SUCCEEDED(device_.As(&mt))) {
         mt->SetMultithreadProtected(TRUE);
     }

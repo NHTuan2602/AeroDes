@@ -1,6 +1,9 @@
 // C:\Users\tuan\Desktop\AeroDes\src\host\capture.cpp
 #include "host/capture.hpp"
 
+#include <d3d11_4.h>
+
+#include <iterator>
 #include <sstream>
 
 namespace aerodes {
@@ -129,7 +132,7 @@ bool DxgiCapture::init(uint32_t monitorIndex, std::string& outError) {
         return false;
     }
 
-    ComPtr<ID3D10Multithread> mt;
+    ComPtr<ID3D11Multithread> mt;
     if (SUCCEEDED(device_.As(&mt))) {
         mt->SetMultithreadProtected(TRUE);
     }
