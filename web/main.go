@@ -27,11 +27,13 @@ import (
 var embeddedStatic embed.FS
 
 type wsClientMsg struct {
-	Type     string `json:"type"`
-	Password string `json:"password,omitempty"`
-	FPS      uint16 `json:"fps,omitempty"`
-	Bitrate  uint16 `json:"bitrate,omitempty"`
-	Mode     string `json:"mode,omitempty"` // "webcodecs" or "fmp4"
+	Type      string `json:"type"`
+	Password  string `json:"password,omitempty"`
+	FPS       uint16 `json:"fps,omitempty"`
+	Bitrate   uint16 `json:"bitrate,omitempty"`
+	MaxHeight uint16 `json:"maxHeight,omitempty"`
+	Preset    string `json:"preset,omitempty"` // "strong", "weak", "game", "custom"
+	Mode      string `json:"mode,omitempty"`   // "webcodecs" or "fmp4"
 
 	X      uint16 `json:"x,omitempty"`
 	Y      uint16 `json:"y,omitempty"`
@@ -125,6 +127,32 @@ func printGatewayURLs(httpPort, httpsPort int) {
 	fmt.Printf("  Tip: for zero-warning HTTPS on Tailscale, run: tailscale serve %d\n", httpPort)
 }
 
+func resolveWebPreset(name string, inFps, inBitrate, inMaxHeight uint16) (fps, bitrate, maxHeight uint16, presetID uint8) {
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case "strong", "1", "fullhd":
+		fps, bitrate, maxHeight, presetID = 60, 8000, 1080, presetStrong
+	case "weak", "2", "low":
+		fps, bitrate, maxHeight, presetID = 30, 1500, 480, presetWeak
+	case "game", "gameplay", "3", "mid":
+		fps, bitrate, maxHeight, presetID = 60, 4500, 720, presetGameplay
+	default:
+		fps, bitrate, maxHeight, presetID = inFps, inBitrate, inMaxHeight, presetCustom
+	}
+	if inFps >= 10 && inFps <= 60 && presetID == presetCustom {
+		fps = inFps
+	}
+	if inBitrate >= 500 && inBitrate <= 20000 && presetID == presetCustom {
+		bitrate = inBitrate
+	}
+	if fps < 10 || fps > 60 {
+		fps = 30
+	}
+	if bitrate < 500 || bitrate > 20000 {
+		bitrate = 3000
+	}
+	return
+}
+
 func handleWebSocket(hostAddr string, w http.ResponseWriter, r *http.Request) {
 	ws, err := UpgradeWebSocket(w, r)
 	if err != nil {
@@ -150,21 +178,15 @@ func handleWebSocket(hostAddr string, w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fps := auth.FPS
-	if fps < 10 || fps > 60 {
-		fps = 30
-	}
-	bitrate := auth.Bitrate
-	if bitrate < 500 || bitrate > 20000 {
-		bitrate = 3000
-	}
+	fps, bitrate, maxHeight, presetID := resolveWebPreset(auth.Preset, auth.FPS, auth.Bitrate, auth.MaxHeight)
 	mode := auth.Mode
 	if mode != "webcodecs" && mode != "fmp4" {
 		mode = "fmp4"
 	}
 
-	log.Printf("[WEB] Connecting mobile client %s -> Host %s (mode=%s, %dfps, %dkbps)", r.RemoteAddr, hostAddr, mode, fps, bitrate)
-	session, err := DialHost(hostAddr, auth.Password, fps, bitrate)
+	log.Printf("[WEB] Connecting mobile client %s -> Host %s (mode=%s, preset=%d, maxH=%d, %dfps, %dkbps)",
+		r.RemoteAddr, hostAddr, mode, presetID, maxHeight, fps, bitrate)
+	session, err := DialHost(hostAddr, auth.Password, fps, bitrate, maxHeight, presetID)
 	if err != nil {
 		log.Printf("[WEB] Auth/connect failed for %s: %v", r.RemoteAddr, err)
 		sendJSON(map[string]any{"type": "error", "message": err.Error()})
@@ -183,6 +205,8 @@ func handleWebSocket(hostAddr string, w http.ResponseWriter, r *http.Request) {
 	var wg sync.WaitGroup
 	done := make(chan struct{})
 	closeDone := sync.OnceFunc(func() { close(done) })
+	var curFpsMu sync.Mutex
+	curFps := uint32(fps)
 
 	// Goroutine 1: Host -> Mobile browser (video + display changes + pong)
 	wg.Add(1)
@@ -269,7 +293,10 @@ func handleWebSocket(hostAddr string, w http.ResponseWriter, r *http.Request) {
 					h := binary.LittleEndian.Uint32(payload[4:8])
 					session.Width = w
 					session.Height = h
-					muxer.Reset(w, h, uint32(fps))
+					curFpsMu.Lock()
+					f := curFps
+					curFpsMu.Unlock()
+					muxer.Reset(w, h, f)
 					lastCodec = ""
 					sendJSON(map[string]any{"type": "display", "width": w, "height": h})
 					_ = session.SendRequestKeyframe()
@@ -338,9 +365,13 @@ func handleWebSocket(hostAddr string, w http.ResponseWriter, r *http.Request) {
 		case "keyframe":
 			_ = session.SendRequestKeyframe()
 		case "quality":
-			if m.FPS >= 10 && m.FPS <= 60 && m.Bitrate >= 500 && m.Bitrate <= 20000 {
-				_ = session.SendQuality(m.FPS, m.Bitrate)
-			}
+			nfps, nbr, nmaxH, npid := resolveWebPreset(m.Preset, m.FPS, m.Bitrate, m.MaxHeight)
+			curFpsMu.Lock()
+			curFps = uint32(nfps)
+			curFpsMu.Unlock()
+			_ = session.SendQuality(nfps, nbr, nmaxH, npid)
+		case "release":
+			_ = session.SendReleaseKeys()
 		case "ping":
 			sendJSON(map[string]any{"type": "pong", "t": m.T})
 		}

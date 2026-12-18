@@ -39,6 +39,7 @@ private:
     RECT monitorRect_{0, 0, 1920, 1080};
     std::set<uint8_t> pressedButtons_;
     std::set<uint32_t> pressedKeys_; // (extended ? 0x10000 : 0) | scanCode
+    std::set<uint32_t> pressedVks_;  // (extended ? 0x10000 : 0) | vkCode
 };
 
 } // namespace aerodes

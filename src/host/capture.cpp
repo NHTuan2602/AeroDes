@@ -33,7 +33,7 @@ void DxgiCapture::reset() {
     adapterName_.clear();
 }
 
-bool DxgiCapture::init(uint32_t monitorIndex, std::string& outError) {
+bool DxgiCapture::init(uint32_t monitorIndex, std::string& outError, uint32_t maxOutputHeight) {
     reset();
 
     ComPtr<IDXGIFactory1> factory;
@@ -158,13 +158,27 @@ bool DxgiCapture::init(uint32_t monitorIndex, std::string& outError) {
     const uint32_t h = static_cast<uint32_t>(monitorRect_.bottom - monitorRect_.top);
     adapterName_ = wideToUtf8(chosenAdapterDesc.Description);
 
-    if (!converter_.init(device_.Get(), context_.Get(), w, h)) {
+    uint32_t outW = w;
+    uint32_t outH = h;
+    computeScaledDimensions(w, h, maxOutputHeight, outW, outH);
+
+    if (!converter_.init(device_.Get(), context_.Get(), w, h, outW, outH)) {
         outError = "BgraToNv12Converter init failed";
         reset();
         return false;
     }
 
     return true;
+}
+
+bool DxgiCapture::setMaxOutputHeight(uint32_t maxOutputHeight) {
+    if (!device_ || !context_) {
+        return false;
+    }
+    uint32_t outW = 0;
+    uint32_t outH = 0;
+    computeScaledDimensions(converter_.inputWidth(), converter_.inputHeight(), maxOutputHeight, outW, outH);
+    return converter_.setOutputSize(outW, outH);
 }
 
 CaptureStatus DxgiCapture::captureNv12(uint32_t timeoutMs, std::vector<uint8_t>& outNv12) {

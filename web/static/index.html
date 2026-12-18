@@ -32,23 +32,33 @@
           <input id="inp-pass" type="password" placeholder="Nhập mật khẩu AeroDesHost" autocomplete="current-password" required />
         </label>
 
+        <label class="field">
+          <span>Chế độ mạng / Gameplay</span>
+          <select id="inp-preset">
+            <option value="strong">1. Mạng mạnh — Full HD 1080p · 60fps</option>
+            <option value="weak">2. Mạng yếu — 480p · 30fps</option>
+            <option value="game" selected>3. Gameplay — 720p · 60fps</option>
+            <option value="custom">Tùy chỉnh (Custom)</option>
+          </select>
+        </label>
+
         <div class="row2">
           <label class="field">
             <span>FPS</span>
             <select id="inp-fps">
               <option value="24">24 fps</option>
-              <option value="30" selected>30 fps</option>
+              <option value="30">30 fps</option>
               <option value="45">45 fps</option>
-              <option value="60">60 fps</option>
+              <option value="60" selected>60 fps</option>
             </select>
           </label>
           <label class="field">
             <span>Bitrate</span>
             <select id="inp-bitrate">
-              <option value="1500">1.5 Mbps (4G yếu)</option>
-              <option value="3000" selected>3.0 Mbps (Chuẩn)</option>
-              <option value="5000">5.0 Mbps (Nét)</option>
-              <option value="8000">8.0 Mbps (Wi-Fi mạnh)</option>
+              <option value="1500">1.5 Mbps (Mạng yếu)</option>
+              <option value="3000">3.0 Mbps (Chuẩn)</option>
+              <option value="4500" selected>4.5 Mbps (Gameplay)</option>
+              <option value="8000">8.0 Mbps (Full HD)</option>
             </select>
           </label>
         </div>
@@ -89,6 +99,9 @@
     <!-- Collapsible Mobile Toolbar -->
     <div id="toolbar" class="toolbar hidden">
       <div class="tb-row">
+        <button type="button" class="tb-btn preset-btn" data-preset="strong">1080p60</button>
+        <button type="button" class="tb-btn preset-btn" data-preset="weak">480p30</button>
+        <button type="button" class="tb-btn preset-btn" data-preset="game">Game 720p60</button>
         <button type="button" id="btn-mode-touch" class="tb-btn active">Trackpad</button>
         <button type="button" id="btn-kbd" class="tb-btn">Bàn phím</button>
         <button type="button" id="btn-rclick" class="tb-btn">Chuột phải</button>
@@ -102,6 +115,9 @@
         <button type="button" class="tb-key mod" data-mod="alt">Alt</button>
         <button type="button" class="tb-key mod" data-mod="shift">Shift</button>
         <button type="button" class="tb-key" data-vk="91" data-scan="91" data-ext="1">Win</button>
+        <button type="button" class="tb-key" data-combo="win+tab">Win+Tab</button>
+        <button type="button" class="tb-key" data-combo="win+d">Win+D</button>
+        <button type="button" class="tb-key" data-combo="alt+tab">Alt+Tab</button>
         <button type="button" class="tb-key" data-vk="27" data-scan="1">Esc</button>
         <button type="button" class="tb-key" data-vk="9" data-scan="15">Tab</button>
         <button type="button" class="tb-key" data-vk="8" data-scan="14">Bksp</button>
@@ -109,7 +125,6 @@
         <button type="button" class="tb-key" data-vk="46" data-scan="83" data-ext="1">Del</button>
         <button type="button" class="tb-key" data-combo="ctrl+c">Ctrl+C</button>
         <button type="button" class="tb-key" data-combo="ctrl+v">Ctrl+V</button>
-        <button type="button" class="tb-key" data-combo="alt+tab">Alt+Tab</button>
         <button type="button" class="tb-key" data-vk="37" data-scan="75" data-ext="1">←</button>
         <button type="button" class="tb-key" data-vk="38" data-scan="72" data-ext="1">↑</button>
         <button type="button" class="tb-key" data-vk="40" data-scan="80" data-ext="1">↓</button>

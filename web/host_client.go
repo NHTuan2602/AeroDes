@@ -31,6 +31,12 @@ const (
 	msgVideoFrameTcp   byte = 19
 	msgDisplayChanged  byte = 20
 	msgDisconnect      byte = 21
+	msgReleaseKeys     byte = 22
+
+	presetCustom   byte = 0
+	presetStrong   byte = 1 // 1080p 60fps 8000kbps
+	presetWeak     byte = 2 // 480p 30fps 1500kbps
+	presetGameplay byte = 3 // 720p 60fps 4500kbps
 
 	transportTcpOnly byte = 1
 	videoFlagKey     byte = 0x01
@@ -58,7 +64,7 @@ type HostSession struct {
 	SessionID uint32
 }
 
-func DialHost(addr, password string, fps, bitrateKbps uint16) (*HostSession, error) {
+func DialHost(addr, password string, fps, bitrateKbps, maxHeight uint16, presetID uint8) (*HostSession, error) {
 	conn, err := net.DialTimeout("tcp", addr, 6*time.Second)
 	if err != nil {
 		return nil, fmt.Errorf("cannot connect to AeroDesHost (%s): %w", addr, err)
@@ -107,13 +113,15 @@ func DialHost(addr, password string, fps, bitrateKbps uint16) (*HostSession, err
 	proofIn = append(proofIn, []byte("client")...)
 	clientProof := hmacSha256(masterKey[:], proofIn)
 
-	// AuthResponseMsg: 32 + 32 + 2 + 2 + 1 + 3 = 72 bytes
+	// AuthResponseMsg: 32 + 32 + 2 + 2 + 1 + 2 + 1 = 72 bytes
 	authReq := make([]byte, 72)
 	copy(authReq[0:32], clientNonce)
 	copy(authReq[32:64], clientProof[:])
 	binary.LittleEndian.PutUint16(authReq[64:66], fps)
 	binary.LittleEndian.PutUint16(authReq[66:68], bitrateKbps)
 	authReq[68] = transportTcpOnly
+	binary.LittleEndian.PutUint16(authReq[69:71], maxHeight)
+	authReq[71] = presetID
 
 	if err := s.sendPlain(msgAuthResponse, authReq); err != nil {
 		conn.Close()
@@ -312,12 +320,18 @@ func (s *HostSession) SendRequestKeyframe() error {
 	return s.SendEncrypted(msgRequestKeyframe, nil)
 }
 
-func (s *HostSession) SendQuality(fps, bitrateKbps uint16) error {
+func (s *HostSession) SendQuality(fps, bitrateKbps, maxHeight uint16, presetID uint8) error {
 	var b [8]byte
 	binary.LittleEndian.PutUint16(b[0:2], fps)
 	binary.LittleEndian.PutUint16(b[2:4], bitrateKbps)
 	b[4] = transportTcpOnly
+	binary.LittleEndian.PutUint16(b[5:7], maxHeight)
+	b[7] = presetID
 	return s.SendEncrypted(msgQualityControl, b[:])
+}
+
+func (s *HostSession) SendReleaseKeys() error {
+	return s.SendEncrypted(msgReleaseKeys, nil)
 }
 
 func (s *HostSession) SendPing(tsUs uint64) error {

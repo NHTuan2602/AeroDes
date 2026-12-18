@@ -31,7 +31,36 @@ enum class MsgType : uint8_t {
     VideoFrameTcp   = 19,
     DisplayChanged  = 20,
     Disconnect      = 21,
+    ReleaseKeys     = 22,
 };
+
+enum class QualityPreset : uint8_t {
+    Custom       = 0,
+    StrongFullHd = 1, // 1080p, 60 fps, 8000 kbps
+    WeakLowRes   = 2, // 480p,  30 fps, 1500 kbps
+    GameplayMid  = 3, // 720p,  60 fps, 4500 kbps
+};
+
+struct QualityPresetSpec {
+    QualityPreset id;
+    uint16_t maxHeight;
+    uint16_t fps;
+    uint16_t bitrateKbps;
+    const char* shortName;
+};
+
+inline QualityPresetSpec getPresetSpec(QualityPreset preset) {
+    switch (preset) {
+        case QualityPreset::StrongFullHd:
+            return {QualityPreset::StrongFullHd, 1080, 60, 8000, "1080p60"};
+        case QualityPreset::WeakLowRes:
+            return {QualityPreset::WeakLowRes, 480, 30, 1500, "480p30"};
+        case QualityPreset::GameplayMid:
+            return {QualityPreset::GameplayMid, 720, 60, 4500, "720p60-Game"};
+        default:
+            return {QualityPreset::Custom, 0, 60, 6000, "Custom"};
+    }
+}
 
 enum class UdpPktType : uint8_t {
     Hello     = 1,
@@ -73,8 +102,9 @@ struct AuthResponseMsg {
     uint8_t  clientProof[32];
     uint16_t desiredFps;
     uint16_t desiredBitrateKbps;
-    uint8_t  transportMode; // VideoTransportMode
-    uint8_t  reserved[3];
+    uint8_t  transportMode;   // VideoTransportMode
+    uint16_t targetMaxHeight; // 0 = native, 1080 = Full HD, 720 = Gameplay, 480 = Weak net
+    uint8_t  presetId;        // QualityPreset
 };
 
 struct AuthResultMsg {
@@ -117,8 +147,9 @@ struct KeyEventMsg {
 struct QualityControlMsg {
     uint16_t targetFps;
     uint16_t targetBitrateKbps;
-    uint8_t  transportMode; // VideoTransportMode
-    uint8_t  reserved[3];
+    uint8_t  transportMode;   // VideoTransportMode
+    uint16_t targetMaxHeight; // 0 = native, 1080 = Full HD, 720 = Gameplay, 480 = Weak net
+    uint8_t  presetId;        // QualityPreset
 };
 
 struct PingPongMsg {

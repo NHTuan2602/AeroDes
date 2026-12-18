@@ -50,7 +50,13 @@ Chạy trực tiếp `AeroDesClient.exe` (hoặc truyền tham số dòng lệnh
 .\AeroDesClient.exe --host 100.88.12.5 --port 48100 --password "MatKhauManhCuaBan"
 ```
 - Hộp thoại kết nối cho phép nhập IP Tailscale/LAN, Port, Mật khẩu, FPS, Bitrate và chế độ truyền (`UDP` hoặc `TCP`).
-- **Phím tắt trong cửa sổ điều khiển:**
+- **3 chế độ chất lượng (chuyển nóng ngay khi đang điều khiển, GPU tự scale trên Host):**
+  - `Ctrl + Alt + 1` (hoặc `--preset strong`): **Mạng mạnh** — `1920x1080` (Full HD), `60 fps`, `8000 kbps`
+  - `Ctrl + Alt + 2` (hoặc `--preset weak`): **Mạng yếu** — `854x480` (480p), `30 fps`, `1500 kbps`
+  - `Ctrl + Alt + 3` (hoặc `--preset game`): **Gameplay** — `1280x720` (720p), `60 fps`, `4500 kbps`
+- **Phím tắt hệ thống (`Win+Tab`, `Alt+Tab`, `Win`, `Win+D`, `Alt+F4`):**
+  - Tự động bắt bằng Low-Level Keyboard Hook khi cửa sổ `AeroDesClient` đang được focus (`Keys:REMOTE`) để đẩy thẳng sang máy Host, không kích hoạt trên máy cục bộ.
+  - `Ctrl + Alt + G`: Bật/tắt chế độ bắt phím hệ thống (`Keys:REMOTE` ↔ `Keys:LOCAL`).
   - `Ctrl + Alt + F`: Bật/tắt toàn màn hình (Fullscreen)
   - `Ctrl + Alt + K`: Yêu cầu gửi lại khung hình gốc (Keyframe) nếu hình bị mờ
   - `Ctrl + Alt + V`: Đồng bộ clipboard từ máy Client sang máy Host

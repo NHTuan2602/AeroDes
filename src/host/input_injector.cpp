@@ -113,12 +113,39 @@ void InputInjector::onMouseWheel(const MouseWheelMsg& msg) {
 
 void InputInjector::onKeyEvent(const KeyEventMsg& msg) {
     const bool isUp = (msg.flags & kKeyFlagUp) != 0;
-    const bool isExt = (msg.flags & kKeyFlagExtended) != 0;
+    bool isExt = (msg.flags & kKeyFlagExtended) != 0;
 
     INPUT inp{};
     inp.type = INPUT_KEYBOARD;
 
-    if (msg.scanCode != 0) {
+    // Windows shell hotkeys (Win, Win+Tab, Win+D, Win+R, PrintScreen, Apps)
+    // require VK injection (not pure SCANCODE with wVk=0) to trigger reliably.
+    const bool preferVk =
+        msg.vkCode == VK_LWIN ||
+        msg.vkCode == VK_RWIN ||
+        msg.vkCode == VK_APPS ||
+        msg.vkCode == VK_SNAPSHOT ||
+        msg.vkCode == VK_PAUSE;
+
+    if (preferVk || (msg.scanCode == 0 && msg.vkCode != 0)) {
+        if (msg.vkCode == VK_LWIN || msg.vkCode == VK_RWIN || msg.vkCode == VK_APPS) {
+            isExt = true;
+        }
+        inp.ki.wVk = msg.vkCode;
+        inp.ki.wScan = msg.scanCode != 0
+            ? msg.scanCode
+            : static_cast<WORD>(MapVirtualKeyW(msg.vkCode, MAPVK_VK_TO_VSC) & 0xFF);
+        inp.ki.dwFlags = isUp ? KEYEVENTF_KEYUP : 0;
+        if (isExt) inp.ki.dwFlags |= KEYEVENTF_EXTENDEDKEY;
+
+        const uint32_t trackId = (isExt ? 0x10000u : 0u) | msg.vkCode;
+        std::lock_guard<std::mutex> lk(mtx_);
+        if (isUp) {
+            pressedVks_.erase(trackId);
+        } else {
+            pressedVks_.insert(trackId);
+        }
+    } else if (msg.scanCode != 0) {
         inp.ki.wScan = msg.scanCode;
         inp.ki.dwFlags = KEYEVENTF_SCANCODE;
         if (isExt) inp.ki.dwFlags |= KEYEVENTF_EXTENDEDKEY;
@@ -131,10 +158,6 @@ void InputInjector::onKeyEvent(const KeyEventMsg& msg) {
         } else {
             pressedKeys_.insert(trackId);
         }
-    } else if (msg.vkCode != 0) {
-        inp.ki.wVk = msg.vkCode;
-        inp.ki.dwFlags = isUp ? KEYEVENTF_KEYUP : 0;
-        if (isExt) inp.ki.dwFlags |= KEYEVENTF_EXTENDEDKEY;
     } else {
         return;
     }
@@ -202,10 +225,12 @@ std::string InputInjector::getClipboardUtf8() {
 void InputInjector::releaseAll() {
     std::set<uint8_t> btns;
     std::set<uint32_t> keys;
+    std::set<uint32_t> vks;
     {
         std::lock_guard<std::mutex> lk(mtx_);
         btns.swap(pressedButtons_);
         keys.swap(pressedKeys_);
+        vks.swap(pressedVks_);
     }
 
     for (uint8_t b : btns) {
@@ -228,6 +253,17 @@ void InputInjector::releaseAll() {
         inp.ki.wScan = static_cast<WORD>(k & 0xFFFFu);
         inp.ki.dwFlags = KEYEVENTF_SCANCODE | KEYEVENTF_KEYUP;
         if (k & 0x10000u) {
+            inp.ki.dwFlags |= KEYEVENTF_EXTENDEDKEY;
+        }
+        SendInput(1, &inp, sizeof(inp));
+    }
+
+    for (uint32_t v : vks) {
+        INPUT inp{};
+        inp.type = INPUT_KEYBOARD;
+        inp.ki.wVk = static_cast<WORD>(v & 0xFFFFu);
+        inp.ki.dwFlags = KEYEVENTF_KEYUP;
+        if (v & 0x10000u) {
             inp.ki.dwFlags |= KEYEVENTF_EXTENDEDKEY;
         }
         SendInput(1, &inp, sizeof(inp));

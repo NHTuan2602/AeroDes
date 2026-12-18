@@ -24,17 +24,45 @@ inline uint32_t alignEven(uint32_t v) {
     return v < 16u ? 16u : v;
 }
 
-// GPU BGRA -> NV12 converter via D3D11 VideoProcessor with CPU BT.709 fallback.
+inline void computeScaledDimensions(
+    uint32_t srcWidth,
+    uint32_t srcHeight,
+    uint32_t maxHeight,
+    uint32_t& outWidth,
+    uint32_t& outHeight) {
+    const uint32_t sw = alignEven(srcWidth);
+    const uint32_t sh = alignEven(srcHeight);
+    if (maxHeight == 0 || sh <= maxHeight) {
+        outWidth = sw;
+        outHeight = sh;
+        return;
+    }
+    outHeight = alignEven(maxHeight);
+    const double scaledW = (static_cast<double>(sw) * static_cast<double>(outHeight)) / static_cast<double>(sh);
+    outWidth = alignEven(static_cast<uint32_t>(scaledW + 0.5));
+}
+
+// GPU BGRA -> scaled NV12 converter via D3D11 VideoProcessor with CPU BT.709 fallback.
 class BgraToNv12Converter {
 public:
-    bool init(ID3D11Device* device, ID3D11DeviceContext* context, uint32_t width, uint32_t height);
+    bool init(
+        ID3D11Device* device,
+        ID3D11DeviceContext* context,
+        uint32_t inWidth,
+        uint32_t inHeight,
+        uint32_t outWidth = 0,
+        uint32_t outHeight = 0);
+
+    bool setOutputSize(uint32_t outWidth, uint32_t outHeight);
     void reset();
 
-    // Converts a GPU BGRA texture to tightly packed NV12 bytes (width * height * 3 / 2).
+    // Converts a GPU BGRA texture to tightly packed NV12 bytes (outWidth * outHeight * 3 / 2).
     bool convert(ID3D11Texture2D* bgraTex, std::vector<uint8_t>& outNv12);
 
-    uint32_t width() const { return width_; }
-    uint32_t height() const { return height_; }
+    uint32_t inputWidth() const { return inWidth_; }
+    uint32_t inputHeight() const { return inHeight_; }
+    uint32_t width() const { return outWidth_; }
+    uint32_t height() const { return outHeight_; }
     bool usingGpu() const { return useGpu_; }
 
 private:
@@ -56,8 +84,10 @@ private:
 
     ComPtr<ID3D11Texture2D> cpuBgraStaging_;
 
-    uint32_t width_ = 0;
-    uint32_t height_ = 0;
+    uint32_t inWidth_ = 0;
+    uint32_t inHeight_ = 0;
+    uint32_t outWidth_ = 0;
+    uint32_t outHeight_ = 0;
     bool useGpu_ = false;
 };
 

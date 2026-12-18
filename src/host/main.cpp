@@ -217,6 +217,17 @@ void runSession(
     uint32_t activeBitrate = authResp.desiredBitrateKbps > 0
         ? std::clamp<uint32_t>(authResp.desiredBitrateKbps, 500, 30000)
         : cfg.bitrateKbps;
+    uint32_t activeMaxHeight = authResp.targetMaxHeight;
+    if (authResp.presetId >= 1 && authResp.presetId <= 3) {
+        const auto spec = getPresetSpec(static_cast<QualityPreset>(authResp.presetId));
+        if (authResp.desiredFps == 0) activeFps = spec.fps;
+        if (authResp.desiredBitrateKbps == 0) activeBitrate = spec.bitrateKbps;
+        if (activeMaxHeight == 0) activeMaxHeight = spec.maxHeight;
+    }
+
+    if (activeMaxHeight > 0) {
+        capture.setMaxOutputHeight(activeMaxHeight);
+    }
 
     std::atomic<uint8_t> videoMode{authResp.transportMode};
 
@@ -261,8 +272,11 @@ void runSession(
 
     std::atomic<bool> sessionAlive{true};
     std::atomic<bool> needKeyframe{true};
-    std::atomic<uint32_t> pendingBitrate{0};
-    std::atomic<uint32_t> pendingFps{0};
+    std::mutex qualityMtx;
+    bool qualityDirty = false;
+    uint32_t reqFps = activeFps;
+    uint32_t reqBitrate = activeBitrate;
+    uint32_t reqMaxHeight = activeMaxHeight;
 
     std::mutex udpPeerMtx;
     sockaddr_storage udpPeerAddr{};
@@ -321,15 +335,31 @@ void runSession(
                 case MsgType::QualityControl: {
                     QualityControlMsg q{};
                     if (deserializeStruct(data.data(), data.size(), q)) {
-                        if (q.targetBitrateKbps >= 500 && q.targetBitrateKbps <= 30000) {
-                            pendingBitrate.store(q.targetBitrateKbps);
-                        }
-                        if (q.targetFps >= 10 && q.targetFps <= 60) {
-                            pendingFps.store(q.targetFps);
+                        std::lock_guard<std::mutex> lk(qualityMtx);
+                        if (q.presetId >= 1 && q.presetId <= 3) {
+                            const auto spec = getPresetSpec(static_cast<QualityPreset>(q.presetId));
+                            reqFps = q.targetFps >= 10 && q.targetFps <= 60 ? q.targetFps : spec.fps;
+                            reqBitrate = q.targetBitrateKbps >= 500 && q.targetBitrateKbps <= 30000 ? q.targetBitrateKbps : spec.bitrateKbps;
+                            reqMaxHeight = q.targetMaxHeight > 0 ? q.targetMaxHeight : spec.maxHeight;
+                        } else {
+                            if (q.targetBitrateKbps >= 500 && q.targetBitrateKbps <= 30000) {
+                                reqBitrate = q.targetBitrateKbps;
+                            }
+                            if (q.targetFps >= 10 && q.targetFps <= 60) {
+                                reqFps = q.targetFps;
+                            }
+                            if (q.targetMaxHeight > 0) {
+                                reqMaxHeight = q.targetMaxHeight;
+                            }
                         }
                         videoMode.store(q.transportMode);
+                        qualityDirty = true;
                         needKeyframe.store(true);
                     }
+                    break;
+                }
+                case MsgType::ReleaseKeys: {
+                    input.releaseAll();
                     break;
                 }
                 case MsgType::Ping: {
@@ -392,16 +422,47 @@ void runSession(
     while (sessionAlive.load() && !gStop.load()) {
         const uint64_t loopStartUs = nowMicros();
 
-        uint32_t newBr = pendingBitrate.exchange(0);
-        if (newBr > 0 && newBr != activeBitrate) {
-            activeBitrate = newBr;
-            encoder.setBitrate(activeBitrate);
-            std::cout << "[QUALITY] Bitrate -> " << activeBitrate << " kbps\n";
+        bool applyQuality = false;
+        uint32_t newFps = activeFps;
+        uint32_t newBr = activeBitrate;
+        uint32_t newMaxH = activeMaxHeight;
+        {
+            std::lock_guard<std::mutex> lk(qualityMtx);
+            if (qualityDirty) {
+                applyQuality = true;
+                newFps = reqFps;
+                newBr = reqBitrate;
+                newMaxH = reqMaxHeight;
+                qualityDirty = false;
+            }
         }
-        uint32_t newFps = pendingFps.exchange(0);
-        if (newFps > 0 && newFps != activeFps) {
+        if (applyQuality) {
+            const uint32_t oldW = capture.width();
+            const uint32_t oldH = capture.height();
+            if (newMaxH != activeMaxHeight) {
+                activeMaxHeight = newMaxH;
+                capture.setMaxOutputHeight(activeMaxHeight);
+            }
+            const bool resOrFpsChanged =
+                (capture.width() != oldW) || (capture.height() != oldH) || (newFps != activeFps);
             activeFps = newFps;
-            std::cout << "[QUALITY] FPS -> " << activeFps << "\n";
+            activeBitrate = newBr;
+
+            if (resOrFpsChanged) {
+                if (!encoder.init(capture.width(), capture.height(), activeFps, activeBitrate, cfg.preferHardware, encInfo)) {
+                    std::cerr << "[ERROR] Encoder reinit after quality switch failed: " << encInfo << "\n";
+                    sessionAlive.store(false);
+                    break;
+                }
+                DisplayChangedMsg dc{capture.width(), capture.height()};
+                tcp.sendEncrypted(MsgType::DisplayChanged, serializeStruct(dc));
+                hasLastFrame = false;
+            } else {
+                encoder.setBitrate(activeBitrate);
+            }
+            needKeyframe.store(true);
+            std::cout << "[QUALITY] Switched -> " << capture.width() << "x" << capture.height()
+                      << " @ " << activeFps << "fps, " << activeBitrate << "kbps\n";
         }
 
         const uint32_t frameIntervalUs = 1000000u / std::max<uint32_t>(10, activeFps);
@@ -412,7 +473,7 @@ void runSession(
             std::cout << "[CAPTURE] Desktop access lost (UAC/resolution change), reinitializing...\n";
             capture.reset();
             Sleep(250);
-            if (!capture.init(cfg.monitor, err)) {
+            if (!capture.init(cfg.monitor, err, activeMaxHeight)) {
                 Sleep(500);
                 continue;
             }

@@ -4,6 +4,7 @@
   const viewerScreen = document.getElementById('viewer-screen');
   const connectForm = document.getElementById('connect-form');
   const inpPass = document.getElementById('inp-pass');
+  const inpPreset = document.getElementById('inp-preset');
   const inpFps = document.getElementById('inp-fps');
   const inpBitrate = document.getElementById('inp-bitrate');
   const inpMode = document.getElementById('inp-mode');
@@ -40,6 +41,32 @@
   } else {
     envHint.textContent = 'Trình duyệt hiện tại không hỗ trợ fMP4 trên HTTP. Hãy mở qua HTTPS (cổng :48443 hoặc tailscale serve) để kích hoạt WebCodecs.';
   }
+
+  const presetSpecs = {
+    strong: { fps: 60, bitrate: 8000, maxHeight: 1080 },
+    weak:   { fps: 30, bitrate: 1500, maxHeight: 480 },
+    game:   { fps: 60, bitrate: 4500, maxHeight: 720 },
+  };
+  let activePreset = inpPreset ? inpPreset.value : 'game';
+
+  function syncPresetButtons() {
+    document.querySelectorAll('.preset-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.preset === activePreset);
+    });
+  }
+
+  if (inpPreset) {
+    inpPreset.addEventListener('change', () => {
+      activePreset = inpPreset.value;
+      const spec = presetSpecs[activePreset];
+      if (spec) {
+        inpFps.value = String(spec.fps);
+        inpBitrate.value = String(spec.bitrate);
+      }
+      syncPresetButtons();
+    });
+  }
+  syncPresetButtons();
 
   let ws = null;
   let activeMode = 'fmp4';
@@ -372,11 +399,17 @@
     videoEl.classList.toggle('hidden', activeMode !== 'fmp4');
 
     ws.onopen = () => {
+      const preset = inpPreset ? inpPreset.value : 'custom';
+      activePreset = preset;
+      syncPresetButtons();
+      const spec = presetSpecs[preset];
       sendJson({
         type: 'auth',
         password,
-        fps: parseInt(inpFps.value, 10) || 30,
-        bitrate: parseInt(inpBitrate.value, 10) || 3000,
+        preset,
+        fps: spec ? spec.fps : (parseInt(inpFps.value, 10) || 30),
+        bitrate: spec ? spec.bitrate : (parseInt(inpBitrate.value, 10) || 3000),
+        maxHeight: spec ? spec.maxHeight : 0,
         mode: activeMode,
       });
     };
@@ -739,6 +772,23 @@
 
   btnDisc.addEventListener('click', () => disconnect());
 
+  document.querySelectorAll('.preset-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const p = btn.dataset.preset;
+      const spec = presetSpecs[p];
+      if (!spec) return;
+      activePreset = p;
+      syncPresetButtons();
+      sendJson({
+        type: 'quality',
+        preset: p,
+        fps: spec.fps,
+        bitrate: spec.bitrate,
+        maxHeight: spec.maxHeight,
+      });
+    });
+  });
+
   document.querySelectorAll('.tb-key').forEach((btn) => {
     btn.addEventListener('click', () => {
       const mod = btn.dataset.mod;
@@ -750,6 +800,14 @@
         return;
       }
       const combo = btn.dataset.combo;
+      if (combo === 'win+tab') {
+        sendKey(91, 91, false, true); tapKey(15, 9, false); sendKey(91, 91, true, true);
+        return;
+      }
+      if (combo === 'win+d') {
+        sendKey(91, 91, false, true); tapKey(32, 68, false); sendKey(91, 91, true, true);
+        return;
+      }
       if (combo === 'ctrl+c') {
         sendKey(29, 17, false); tapKey(0, 67); sendKey(29, 17, true);
         return;
